@@ -1,9 +1,24 @@
+import os
 import json
-from typing import Dict, Any, Optional
+from pathlib import Path
+from typing import Dict, Any, Optional, Union
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def resolve_project_path(path: Union[str, os.PathLike]) -> Path:
+    candidate = Path(path).expanduser()
+    if not candidate.is_absolute():
+        candidate = PROJECT_ROOT / candidate
+    return candidate.resolve()
 
 class Config:
-    def __init__(self, config_path: str = "config.json"):
-        self.config_path = config_path
+    def __init__(self, config_path: Optional[Union[str, os.PathLike]] = None):
+        configured_path = config_path
+        if configured_path is None:
+            configured_path = os.environ.get("ANTI_NUKE_CONFIG") or "config.json"
+        self.config_path = resolve_project_path(configured_path)
         self.data: Dict[str, Any] = {}
         self.load()
 
@@ -11,11 +26,16 @@ class Config:
         """Загрузка конфигурации из файла"""
         try:
             with open(self.config_path, 'r', encoding='utf-8') as f:
-                self.data = json.load(f)
-        except FileNotFoundError:
-            raise FileNotFoundError(f"Конфигурационный файл {self.config_path} не найден!")
-        except json.JSONDecodeError:
-            raise ValueError(f"Ошибка при чтении {self.config_path}. Проверьте формат JSON.")
+                data = json.load(f)
+        except FileNotFoundError as error:
+            raise FileNotFoundError(f"Конфигурационный файл {self.config_path} не найден.") from error
+        except PermissionError as error:
+            raise PermissionError(f"Нет доступа к конфигурационному файлу {self.config_path}.") from error
+        except json.JSONDecodeError as error:
+            raise ValueError(f"Ошибка при чтении {self.config_path}. Проверьте формат JSON.") from error
+        if not isinstance(data, dict):
+            raise ValueError(f"Корень конфигурационного файла {self.config_path} должен быть JSON-объектом.")
+        self.data = data
 
     def get(self, *keys, default=None):
         """Получение значения по ключам (поддержка вложенных ключей)"""
@@ -31,7 +51,24 @@ class Config:
 
     def get_bot_token(self) -> str:
         """Получение токена бота"""
-        return self.get("bot", "token") or ""
+        token = os.environ.get("DISCORD_BOT_TOKEN")
+        if token and token.strip():
+            return token.strip()
+        return str(self.get("bot", "token") or "").strip()
+
+    def get_owner_id(self) -> Optional[int]:
+        owner_id = self.get("bot", "owner_id")
+        if owner_id in (None, "", "YOUR_OWNER_USER_ID"):
+            return None
+        if isinstance(owner_id, bool):
+            raise ValueError("bot.owner_id должен быть положительным целым Discord ID.")
+        try:
+            owner_id = int(owner_id)
+        except (TypeError, ValueError) as error:
+            raise ValueError("bot.owner_id должен быть положительным целым Discord ID.") from error
+        if owner_id <= 0 or owner_id >= 2**64:
+            raise ValueError("bot.owner_id должен быть положительным целым Discord ID.")
+        return owner_id
 
     def get_prefix(self) -> str:
         """Получение префикса"""
@@ -63,4 +100,3 @@ class Config:
     def get_verification_config(self) -> Dict[str, Any]:
         """Получение конфигурации верификации"""
         return self.get("verification", default={})
-

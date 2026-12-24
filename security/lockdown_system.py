@@ -1,4 +1,5 @@
 import discord
+from components_v2 import send_components_v2
 from discord.ext import commands
 from datetime import datetime
 from typing import Optional
@@ -8,17 +9,17 @@ class LockdownSystem:
         self.bot = bot
         self.db = db
         self.config = config
-        self.owner_id = 1329899250758451300
+        self.owner_id = self.config.get_owner_id()
         
-        # Состояния блокировки
-        self.full_lockdown_active: Dict[int, bool] = {}  # {guild_id: bool}
-        self.raid_lockdown_active: Dict[int, bool] = {}  # {guild_id: bool}
+
+        self.full_lockdown_active: Dict[int, bool] = {}
+        self.raid_lockdown_active: Dict[int, bool] = {}
 
     async def enable_full_lockdown(self, guild: discord.Guild):
         """Включение FULL LOCKDOWN MODE"""
         self.full_lockdown_active[guild.id] = True
         
-        # Блокировка создания каналов
+
         try:
             await guild.default_role.edit(permissions=discord.Permissions(
                 create_instant_invite=False,
@@ -29,16 +30,16 @@ class LockdownSystem:
                 create_public_threads=False,
                 create_private_threads=False
             ))
-        except:
-            pass
+        except Exception as e:
+            print(f"Ошибка обработки: {e}")
         
-        # Блокировка всех каналов
+
         for channel in guild.channels:
             if isinstance(channel, discord.TextChannel):
                 try:
                     await channel.set_permissions(guild.default_role, send_messages=False)
-                except:
-                    pass
+                except Exception as e:
+                    print(f"Ошибка обработки: {e}")
         
         await self.log_lockdown_event(guild, "full_lockdown_enabled", "Полная блокировка сервера активирована")
 
@@ -46,19 +47,19 @@ class LockdownSystem:
         """Отключение FULL LOCKDOWN MODE"""
         self.full_lockdown_active[guild.id] = False
         
-        # Восстановление прав
+
         try:
             await guild.default_role.edit(permissions=discord.Permissions.all())
-        except:
-            pass
+        except Exception as e:
+            print(f"Ошибка обработки: {e}")
         
-        # Разблокировка всех каналов
+
         for channel in guild.channels:
             if isinstance(channel, discord.TextChannel):
                 try:
                     await channel.set_permissions(guild.default_role, send_messages=True)
-                except:
-                    pass
+                except Exception as e:
+                    print(f"Ошибка обработки: {e}")
         
         await self.log_lockdown_event(guild, "full_lockdown_disabled", "Полная блокировка сервера отключена")
 
@@ -66,13 +67,13 @@ class LockdownSystem:
         """Включение RAID LOCKDOWN MODE"""
         self.raid_lockdown_active[guild.id] = True
         
-        # Блокировка присоединений
+
         for channel in guild.channels:
             if isinstance(channel, discord.TextChannel):
                 try:
                     await channel.set_permissions(guild.default_role, send_messages=False)
-                except:
-                    pass
+                except Exception as e:
+                    print(f"Ошибка обработки: {e}")
         
         await self.log_lockdown_event(guild, "raid_lockdown_enabled", "RAID блокировка активирована")
 
@@ -80,13 +81,13 @@ class LockdownSystem:
         """Отключение RAID LOCKDOWN MODE"""
         self.raid_lockdown_active[guild.id] = False
         
-        # Разблокировка каналов
+
         for channel in guild.channels:
             if isinstance(channel, discord.TextChannel):
                 try:
                     await channel.set_permissions(guild.default_role, send_messages=True)
-                except:
-                    pass
+                except Exception as e:
+                    print(f"Ошибка обработки: {e}")
         
         await self.log_lockdown_event(guild, "raid_lockdown_disabled", "RAID блокировка отключена")
 
@@ -105,13 +106,12 @@ class LockdownSystem:
             return
 
         embed = discord.Embed(
-            title=f"**Lockdown** `{event_type}`",
-            description=f"↳ **Guild:** `{guild.name}` || **ID:** `{guild.id}` ||\n↳ **Details:** `{details}`",
+            title=f"Блокировка сервера: {event_type}",
+            description=f"Сервер: {guild.name}\nID: {guild.id}\nСведения: {details}",
             color=discord.Color.dark_grey(),
             timestamp=datetime.utcnow()
         )
 
-        await log_channel.send(embed=embed)
-
+        await send_components_v2(log_channel.send, embed=embed)
 
 

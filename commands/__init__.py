@@ -6,4 +6,3 @@ from .audit import AuditCommands
 from .logtest import LogTestCommands
 
 __all__ = ['ModerationCommands', 'BlacklistCommands', 'HelpCommands', 'UtilityCommands', 'AuditCommands', 'LogTestCommands']
-

@@ -1,4 +1,5 @@
 import discord
+from components_v2 import send_components_v2
 from discord.ext import commands
 from datetime import datetime
 from typing import List
@@ -9,24 +10,24 @@ class AlarmSystem:
         self.db = db
         self.config = config
         self.lockdown_system = lockdown_system
-        self.owner_id = 1329899250758451300
+        self.owner_id = self.config.get_owner_id()
 
     async def trigger_alarm(self, guild: discord.Guild, alarm_type: str, details: str):
         """Активация Alarm Mode"""
-        # Уведомление всех модераторов
+
         await self.notify_moderators(guild, alarm_type, details)
         
-        # Включение полной защиты
+
         await self.lockdown_system.enable_full_lockdown(guild)
         
-        # Закрытие сервера (установка верификации на максимальный уровень)
+
         try:
-            # Здесь можно установить уровень верификации, если есть права
+
             pass
-        except:
-            pass
+        except Exception as e:
+            print(f"Ошибка обработки: {e}")
         
-        # Логирование
+
         await self.log_alarm(guild, alarm_type, details)
 
     async def notify_moderators(self, guild: discord.Guild, alarm_type: str, details: str):
@@ -39,23 +40,23 @@ class AlarmSystem:
             if admin_role:
                 moderators = [member for member in guild.members if admin_role in member.roles]
         
-        # Добавляем администраторов
+
         for member in guild.members:
             if member.guild_permissions.administrator and member not in moderators:
                 moderators.append(member)
         
         embed = discord.Embed(
-            title="🚨 **ALARM MODE АКТИВИРОВАН**",
-            description=f"**Тип:** `{alarm_type}`\n**Детали:** `{details}`\n**Сервер:** `{guild.name}`",
+            title="Тревога активирована",
+            description=f"Тип: {alarm_type}\nСведения: {details}\nСервер: {guild.name}",
             color=discord.Color.red(),
             timestamp=datetime.utcnow()
         )
         
         for moderator in moderators:
             try:
-                await moderator.send(embed=embed)
-            except:
-                pass
+                await send_components_v2(moderator.send, embed=embed)
+            except Exception as e:
+                print(f"Ошибка обработки: {e}")
 
     async def log_alarm(self, guild: discord.Guild, alarm_type: str, details: str):
         """Логирование тревоги"""
@@ -68,13 +69,12 @@ class AlarmSystem:
             return
 
         embed = discord.Embed(
-            title="🚨 **ALARM MODE**",
-            description=f"↳ **Type:** `{alarm_type}`\n↳ **Guild:** `{guild.name}` || **ID:** `{guild.id}` ||\n↳ **Details:** `{details}`",
+            title="Тревога безопасности",
+            description=f"Тип: {alarm_type}\nСервер: {guild.name}\nID сервера: {guild.id}\nСведения: {details}",
             color=discord.Color.red(),
             timestamp=datetime.utcnow()
         )
 
-        await log_channel.send(embed=embed)
-
+        await send_components_v2(log_channel.send, embed=embed)
 
 

@@ -9,25 +9,25 @@ class TrustSystem:
         self.db = db
         self.config = config
         
-        # Trust Levels: 1=опасный, 2=нейтральный, 3=доверенный, 4=старожил, 5=ветеран
-        self.trust_scores: Dict[int, int] = {}  # {user_id: trust_level}
+
+        self.trust_scores: Dict[int, int] = {}
 
     async def calculate_trust_score(self, member: discord.Member) -> int:
         """Расчёт Trust Score для пользователя"""
         user_id = member.id
         guild = member.guild
         
-        # Базовый уровень
-        score = 2  # Нейтральный
+
+        score = 2
         
-        # Проверка возраста аккаунта
+
         account_age = (datetime.utcnow() - member.created_at).days
         if account_age > 365:
-            score += 1  # Старожил
+            score += 1
         if account_age > 730:
-            score += 1  # Ветеран
+            score += 1
         
-        # Проверка времени на сервере
+
         if member.joined_at:
             server_age = (datetime.utcnow() - member.joined_at).days
             if server_age > 30:
@@ -35,16 +35,16 @@ class TrustSystem:
             if server_age > 180:
                 score += 1
         
-        # Проверка предупреждений
+
         warnings = await self.db.get_warnings(member.id)
         if warnings:
             score -= len(warnings)
         
-        # Проверка на наличие ролей
-        if len(member.roles) > 1:  # Больше чем @everyone
+
+        if len(member.roles) > 1:
             score += 1
         
-        # Ограничение диапазона
+
         score = max(1, min(5, score))
         
         self.trust_scores[user_id] = score
@@ -71,6 +71,5 @@ class TrustSystem:
         """Проверка Trust Level для выполнения действия"""
         trust_level = await self.get_trust_level(member)
         return trust_level >= required_level
-
 
 

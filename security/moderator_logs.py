@@ -1,4 +1,5 @@
 import discord
+from components_v2 import send_components_v2
 from discord.ext import commands
 from datetime import datetime
 from typing import Optional
@@ -21,39 +22,38 @@ class ModeratorLogs:
             return
 
         action_names = {
-            "mute": "Мутил",
-            "unmute": "Снял мут",
-            "ban": "Банил",
-            "unban": "Разбанил",
-            "kick": "Кикнул",
+            "mute": "Ограничил",
+            "unmute": "Снял ограничение",
+            "ban": "Заблокировал",
+            "unban": "Разблокировал",
+            "kick": "Исключил",
             "warn": "Выдал предупреждение",
             "delete": "Удалил",
             "clear": "Очистил сообщения",
             "role_add": "Выдал роль",
-            "role_remove": "Забрал роль"
+            "role_remove": "Снял роль"
         }
 
         action_name = action_names.get(action_type, action_type)
 
-        description = f"↳ **Moderator:** `{moderator.name}#{moderator.discriminator}` || **ID:** `{moderator.id}` ||\n"
+        description = f"Модератор: {moderator.name}\nID: {moderator.id}\n"
         
         if target:
-            description += f"↳ **Target:** `{target.name}#{target.discriminator}` || **ID:** `{target.id}` ||\n"
+            description += f"Участник: {target.name}\nID участника: {target.id}\n"
         
         if reason:
-            description += f"↳ **Reason:** `{reason}`\n"
+            description += f"Причина: {reason}\n"
         
         if details:
-            description += f"↳ **Details:** `{details}`"
+            description += f"Сведения: {details}"
 
         embed = discord.Embed(
-            title=f"**{moderator.name}#{moderator.discriminator}** `{action_name}`",
+            title=f"{action_name}: {moderator.name}",
             description=description,
             color=discord.Color.dark_grey(),
             timestamp=datetime.utcnow()
         )
 
-        await log_channel.send(embed=embed)
-
+        await send_components_v2(log_channel.send, embed=embed)
 
 

@@ -1,4 +1,5 @@
 import discord
+from components_v2 import send_components_v2
 from discord import app_commands
 from discord.ext import commands
 from typing import Optional
@@ -11,25 +12,24 @@ class HelpCommands(commands.Cog):
     def create_main_embed(self) -> discord.Embed:
         """Создание главного эмбеда помощи"""
         embed = discord.Embed(
-            title="**SECURITY BOT HELP**",
-            description="Выберите категорию команд для просмотра подробной информации\n\n"
-                       "Используйте кнопки ниже для навигации по разделам",
+            title="Справка по боту",
+            description="Выберите раздел, чтобы посмотреть доступные команды.",
             color=discord.Color.dark_grey()
         )
         
         embed.add_field(
-            name="**Доступные категории**",
-            value="`Модерация` - Команды для управления сервером\n"
-                  "`Чёрный список` - Управление чёрным списком\n"
-                  "`Владелец` - Команды только для владельца\n"
-                  "`Безопасность` - Панель управления защитой",
+            name="Разделы",
+            value="`Модерация` — управление участниками и каналами\n"
+                  "`Чёрный список` — управление заблокированными пользователями\n"
+                  "`Владелец` — команды владельца сервера\n"
+                  "`Безопасность` — состояние защиты",
             inline=False
         )
         
         embed.add_field(
-            name="**Префиксные команды**",
-            value="`!addl <bot_id>` - Добавить бота в whitelist\n"
-                  "`!logs` - Показать информацию о системе логирования",
+            name="Команды с префиксом",
+            value="`!addl <ID бота>` — разрешить бота\n"
+                  "`!logs` — показать состояние журналирования",
             inline=False
         )
         
@@ -40,17 +40,17 @@ class HelpCommands(commands.Cog):
     def create_moderation_embed(self) -> discord.Embed:
         """Создание эмбеда команд модерации"""
         embed = discord.Embed(
-            title="**MODERATION COMMANDS**",
+            title="Команды модерации",
             description="Команды для управления сервером и модерации",
             color=discord.Color.dark_grey()
         )
         
         embed.add_field(
-            name="**Основные команды**",
-            value="`/mute <member> [duration] [reason]` - Заглушить пользователя\n"
-                  "`/unmute <member>` - Снять мут с пользователя\n"
-                  "`/kick <member> [reason]` - Исключить пользователя\n"
-                  "`/ban <member> [reason] [delete_days]` - Забанить пользователя",
+            name="Основные команды",
+            value="`/mute <участник> [длительность] [причина]` — ограничить отправку сообщений\n"
+                  "`/unmute <участник>` — снять ограничение\n"
+                  "`/kick <участник> [причина]` — исключить участника\n"
+                  "`/ban <участник> [причина] [дни удаления]` — заблокировать участника",
             inline=False
         )
         
@@ -77,16 +77,16 @@ class HelpCommands(commands.Cog):
     def create_blacklist_embed(self) -> discord.Embed:
         """Создание эмбеда команд чёрного списка"""
         embed = discord.Embed(
-            title="**BLACKLIST COMMANDS**",
+            title="Команды чёрного списка",
             description="Команды для управления чёрным списком",
             color=discord.Color.dark_grey()
         )
         
         embed.add_field(
-            name="**Команды чёрного списка**",
-            value="`/blacklistadd <user> [duration] [reason]` - Добавить пользователя в чёрный список\n"
-                  "`/blacklistcheck <user>` - Проверить пользователя в чёрном списке\n"
-                  "`/blacklistremove <user>` - Удалить пользователя из чёрного списка",
+            name="Команды",
+            value="`/blacklistadd <участник> [длительность] [причина]` — добавить в чёрный список\n"
+                  "`/blacklistcheck <участник>` — проверить статус\n"
+                  "`/blacklistremove <участник>` — убрать из чёрного списка",
             inline=False
         )
         
@@ -106,15 +106,15 @@ class HelpCommands(commands.Cog):
     def create_owner_embed(self) -> discord.Embed:
         """Создание эмбеда команд владельца"""
         embed = discord.Embed(
-            title="**OWNER COMMANDS**",
-            description="Команды доступные только владельцу бота",
+            title="Команды владельца",
+            description="Доступны только владельцу бота.",
             color=discord.Color.dark_grey()
         )
         
         embed.add_field(
-            name="**Команды защиты**",
-            value="`/protectionoff` - Отключить абсолютно всю защиту\n"
-                  "`/protectionon` - Включить обратно всю защиту",
+            name="Команды защиты",
+            value="`/protectionoff` — отключить защиту\n"
+                  "`/protectionon` — включить защиту",
             inline=False
         )
         
@@ -133,8 +133,8 @@ class HelpCommands(commands.Cog):
     def create_security_embed(self) -> discord.Embed:
         """Создание эмбеда команд безопасности"""
         embed = discord.Embed(
-            title="**SECURITY COMMANDS**",
-            description="Команды для управления безопасностью сервера",
+            title="Команды безопасности",
+            description="Управление защитой сервера.",
             color=discord.Color.dark_grey()
         )
         
@@ -145,7 +145,7 @@ class HelpCommands(commands.Cog):
         )
         
         embed.add_field(
-            name="**Активные системы защиты**",
+            name="Состояние систем защиты",
             value=f"Anti-Bot: `{'Включено' if self.config.is_enabled('security', 'anti_bot') else 'Выключено'}`\n"
                   f"Anti-Nuke: `{'Включено' if self.config.is_enabled('security', 'anti_nuke') else 'Выключено'}`\n"
                   f"Anti-Spam: `{'Включено' if self.config.is_enabled('security', 'anti_spam') else 'Выключено'}`\n"
@@ -162,7 +162,7 @@ class HelpCommands(commands.Cog):
     async def help_command(self, interaction: discord.Interaction):
         view = HelpView(self)
         embed = self.create_main_embed()
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        await send_components_v2(interaction.response.send_message, embed=embed, view=view, ephemeral=True)
 
 
 class HelpView(discord.ui.View):
@@ -175,28 +175,28 @@ class HelpView(discord.ui.View):
     async def moderation_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = self.help_cog.create_moderation_embed()
         self.current_page = "moderation"
-        await interaction.response.edit_message(embed=embed, view=self)
+        await send_components_v2(interaction.response.edit_message, embed=embed, view=self)
 
     @discord.ui.button(label="Чёрный список", style=discord.ButtonStyle.grey, row=0)
     async def blacklist_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = self.help_cog.create_blacklist_embed()
         self.current_page = "blacklist"
-        await interaction.response.edit_message(embed=embed, view=self)
+        await send_components_v2(interaction.response.edit_message, embed=embed, view=self)
 
     @discord.ui.button(label="Владелец", style=discord.ButtonStyle.grey, row=0)
     async def owner_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = self.help_cog.create_owner_embed()
         self.current_page = "owner"
-        await interaction.response.edit_message(embed=embed, view=self)
+        await send_components_v2(interaction.response.edit_message, embed=embed, view=self)
 
     @discord.ui.button(label="Безопасность", style=discord.ButtonStyle.grey, row=0)
     async def security_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = self.help_cog.create_security_embed()
         self.current_page = "security"
-        await interaction.response.edit_message(embed=embed, view=self)
+        await send_components_v2(interaction.response.edit_message, embed=embed, view=self)
 
     @discord.ui.button(label="Главная", style=discord.ButtonStyle.grey, row=1)
     async def main_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = self.help_cog.create_main_embed()
         self.current_page = "main"
-        await interaction.response.edit_message(embed=embed, view=self)
+        await send_components_v2(interaction.response.edit_message, embed=embed, view=self)

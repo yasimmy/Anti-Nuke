@@ -1,4 +1,5 @@
 import discord
+from components_v2 import send_components_v2
 from discord import app_commands
 from discord.ext import commands
 from datetime import datetime, timedelta
@@ -31,11 +32,11 @@ class BlacklistCommands(commands.Cog):
         
         duration_str = duration_str.lower().strip()
         
-        # Проверка на "навсегда"
+
         if duration_str in ['permanent', 'perm', 'forever', 'навсегда']:
             return None
         
-        # Регулярное выражение для парсинга
+
         pattern = r'(\d+)([dhms])'
         match = re.match(pattern, duration_str)
         
@@ -62,21 +63,21 @@ class BlacklistCommands(commands.Cog):
     )
     async def blacklist_add(self, interaction: discord.Interaction, user: discord.Member, duration: Optional[str] = None, reason: Optional[str] = None):
         if not await self.check_permissions(interaction):
-            await interaction.response.send_message("У вас нет прав для использования этой команды!", ephemeral=True)
+            await interaction.response.send_message("Недостаточно прав для выполнения этой команды.", ephemeral=True)
             return
 
         if user.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:
-            await interaction.response.send_message("Вы не можете добавить этого пользователя в чёрный список!", ephemeral=True)
+            await interaction.response.send_message("Нельзя добавить этого участника в чёрный список.", ephemeral=True)
             return
 
-        # Парсинг длительности
+
         expires_at = None
         if duration:
             duration_seconds = self.parse_duration(duration)
             if duration_seconds:
                 expires_at = (datetime.utcnow() + timedelta(seconds=duration_seconds)).timestamp()
             elif duration.lower() not in ['permanent', 'perm', 'forever', 'навсегда']:
-                await interaction.response.send_message("Неверный формат длительности! Используйте: 1d, 2h, 30m или permanent", ephemeral=True)
+                await interaction.response.send_message("Укажите длительность в формате 1d, 2h, 30m или permanent.", ephemeral=True)
                 return
 
         try:
@@ -88,35 +89,35 @@ class BlacklistCommands(commands.Cog):
                 reason or "Не указана"
             )
 
-            # Кик/бан пользователя
+
             try:
                 await user.ban(reason=f"Чёрный список: {reason or 'Не указана'}", delete_message_days=0)
-            except:
+            except Exception as e:
                 try:
                     await user.kick(reason=f"Чёрный список: {reason or 'Не указана'}")
-                except:
-                    pass
+                except Exception as e:
+                    print(f"Ошибка обработки: {e}")
 
-            # Логирование
+
             await self.log_blacklist_action(interaction.guild, "blacklistadd", user, interaction.user, reason, expires_at)
 
             duration_text = "Навсегда" if not expires_at else f"до {datetime.fromtimestamp(expires_at).strftime('%d.%m.%Y %H:%M')}"
             
             embed = discord.Embed(
-                title=f"**{user.name}#{user.discriminator}** `blacklistadd`",
-                description=f"↳ **Member:** `{user.name}#{user.discriminator}` || **ID:** `{user.id}` ||\n↳ **Reason:** `{reason or 'Не указана'}`\n↳ **Duration:** `{duration_text}`",
+                title=f"Участник добавлен: {user.name}",
+                description=f"Участник: {user.name}\nID: {user.id}\nПричина: {reason or 'Не указана'}\nДлительность: {duration_text}",
                 color=discord.Color.dark_grey(),
                 timestamp=datetime.utcnow()
             )
-            await interaction.response.send_message(embed=embed)
+            await send_components_v2(interaction.response.send_message, embed=embed)
         except Exception as e:
-            await interaction.response.send_message(f"Ошибка: {str(e)}", ephemeral=True)
+            await interaction.response.send_message(f"Не удалось добавить участника: {str(e)}", ephemeral=True)
 
     @app_commands.command(name="blacklistcheck", description="Проверить, находится ли пользователь в чёрном списке")
     @app_commands.describe(user="Пользователь для проверки")
     async def blacklist_check(self, interaction: discord.Interaction, user: discord.Member):
         if not await self.check_permissions(interaction):
-            await interaction.response.send_message("У вас нет прав для использования этой команды!", ephemeral=True)
+            await interaction.response.send_message("Недостаточно прав для выполнения этой команды.", ephemeral=True)
             return
 
         blacklist_info = await self.db.is_blacklisted(user.id, interaction.guild.id)
@@ -129,49 +130,49 @@ class BlacklistCommands(commands.Cog):
             duration_text = "Навсегда" if not expires_at else f"до {datetime.fromtimestamp(expires_at).strftime('%d.%m.%Y %H:%M')}"
             
             embed = discord.Embed(
-                title=f"**{user.name}#{user.discriminator}** `blacklistcheck`",
-                description=f"↳ **Member:** `{user.name}#{user.discriminator}` || **ID:** `{user.id}` ||\n↳ **Status:** `В чёрном списке`\n↳ **Added by:** `{added_by_name}`\n↳ **Reason:** `{blacklist_info['reason']}`\n↳ **Duration:** `{duration_text}`",
+                title=f"Статус участника: {user.name}",
+                description=f"Участник находится в чёрном списке.\nКем добавлен: {added_by_name}\nПричина: {blacklist_info['reason']}\nДлительность: {duration_text}",
                 color=discord.Color.dark_grey(),
                 timestamp=datetime.utcnow()
             )
         else:
             embed = discord.Embed(
-                title=f"**{user.name}#{user.discriminator}** `blacklistcheck`",
-                description=f"↳ **Member:** `{user.name}#{user.discriminator}` || **ID:** `{user.id}` ||\n↳ **Status:** `Не в чёрном списке`",
+                title=f"Статус участника: {user.name}",
+                description="Участник не находится в чёрном списке.",
                 color=discord.Color.dark_grey(),
                 timestamp=datetime.utcnow()
             )
         
-        await interaction.response.send_message(embed=embed)
+        await send_components_v2(interaction.response.send_message, embed=embed)
 
     @app_commands.command(name="blacklistremove", description="Удалить пользователя из чёрного списка")
     @app_commands.describe(user="Пользователь для удаления из чёрного списка")
     async def blacklist_remove(self, interaction: discord.Interaction, user: discord.Member):
         if not await self.check_permissions(interaction):
-            await interaction.response.send_message("У вас нет прав для использования этой команды!", ephemeral=True)
+            await interaction.response.send_message("Недостаточно прав для выполнения этой команды.", ephemeral=True)
             return
 
         blacklist_info = await self.db.get_blacklist_info(user.id, interaction.guild.id)
         
         if not blacklist_info:
-            await interaction.response.send_message("Пользователь не находится в чёрном списке!", ephemeral=True)
+            await interaction.response.send_message("Участник не находится в чёрном списке.", ephemeral=True)
             return
 
         try:
             await self.db.remove_from_blacklist(user.id, interaction.guild.id)
             
-            # Логирование
+
             await self.log_blacklist_action(interaction.guild, "blacklistremove", user, interaction.user, None, None)
 
             embed = discord.Embed(
-                title=f"**{user.name}#{user.discriminator}** `blacklistremove`",
-                description=f"↳ **Member:** `{user.name}#{user.discriminator}` || **ID:** `{user.id}` ||\n↳ **Reason:** `Удалён из чёрного списка`",
+                title=f"Участник удалён: {user.name}",
+                description="Участник удалён из чёрного списка.",
                 color=discord.Color.dark_grey(),
                 timestamp=datetime.utcnow()
             )
-            await interaction.response.send_message(embed=embed)
+            await send_components_v2(interaction.response.send_message, embed=embed)
         except Exception as e:
-            await interaction.response.send_message(f"Ошибка: {str(e)}", ephemeral=True)
+            await interaction.response.send_message(f"Не удалось изменить статус участника: {str(e)}", ephemeral=True)
 
     async def log_blacklist_action(self, guild: discord.Guild, action: str, member: discord.Member, moderator: discord.Member, reason: Optional[str], expires_at: Optional[float]):
         """Логирование действий с чёрным списком"""
@@ -186,13 +187,12 @@ class BlacklistCommands(commands.Cog):
         duration_text = "Навсегда" if not expires_at else f"до {datetime.fromtimestamp(expires_at).strftime('%d.%m.%Y %H:%M')}"
         
         embed = discord.Embed(
-            title=f"**{member.name}#{member.discriminator}** `{action}`",
-            description=f"↳ **Member:** `{member.name}#{member.discriminator}` || **ID:** `{member.id}` ||\n↳ **Moderator:** `{moderator.name}#{moderator.discriminator}` || **ID:** `{moderator.id}` ||" + 
-                       (f"\n↳ **Reason:** `{reason}`" if reason else "") +
-                       (f"\n↳ **Duration:** `{duration_text}`" if action == "blacklistadd" else ""),
+            title=f"Чёрный список: {member.name}",
+            description=f"Участник: {member.name}\nID: {member.id}\nМодератор: {moderator.name}\nID модератора: {moderator.id}" +
+                       (f"\nПричина: {reason}" if reason else "") +
+                       (f"\nДлительность: {duration_text}" if action == "blacklistadd" else ""),
             color=discord.Color.dark_grey(),
             timestamp=datetime.utcnow()
         )
 
-        await log_channel.send(embed=embed)
-
+        await send_components_v2(log_channel.send, embed=embed)

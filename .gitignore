@@ -1,5 +1,8 @@
 # Python
 __pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 *.py[cod]
 *$py.class
 *.so
@@ -34,8 +37,12 @@ ENV/
 *~
 
 # Bot specific
-# config.json - оставьте для безопасности, но можно и не игнорировать
+config.json
+.env
+.env.*
+!.env.example
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
 

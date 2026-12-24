@@ -1,4 +1,5 @@
 import discord
+from components_v2 import send_components_v2
 from discord import app_commands
 from discord.ext import commands
 from datetime import datetime
@@ -33,32 +34,35 @@ class AuditCommands(commands.Cog):
         """Показать последние 200 действий из Audit Log"""
         if not await self.check_permissions(interaction):
             await interaction.response.send_message(
-                "**Доступ запрещён.** У вас нет прав для просмотра Audit Log.",
+                "Нет прав для просмотра журнала действий.",
                 ephemeral=True
             )
             return
         
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=True)
         
         try:
-            # Получение последних 200 записей из Audit Log
+
             entries = []
             async for entry in interaction.guild.audit_logs(limit=200):
                 entries.append(entry)
             
             if not entries:
-                await interaction.followup.send("**Audit Log пуст.** Нет записей для отображения.")
+                await interaction.followup.send("Записей в журнале действий нет.", ephemeral=True)
                 return
             
-            # Создание view с пагинацией
+
             view = AuditLogView(entries, interaction.user)
             embed = view.create_embed(0)
             
-            await interaction.followup.send(embed=embed, view=view)
+            await send_components_v2(interaction.followup.send, embed=embed, view=view, ephemeral=True)
         except discord.Forbidden:
-            await interaction.followup.send("**Ошибка.** У бота нет прав для просмотра Audit Log.")
+            await interaction.followup.send("У бота нет прав для просмотра журнала действий.", ephemeral=True)
         except Exception as e:
-            await interaction.followup.send(f"**Ошибка.** Не удалось получить Audit Log: {str(e)}")
+            await interaction.followup.send(
+                f"Не удалось получить журнал действий: {str(e)}",
+                ephemeral=True,
+            )
 
 
 class AuditLogView(discord.ui.View):
@@ -70,7 +74,7 @@ class AuditLogView(discord.ui.View):
         self.entries_per_page = 10
         self.max_page = (len(entries) - 1) // self.entries_per_page
         
-        # Обновление кнопок
+
         self.update_buttons()
     
     def update_buttons(self):
@@ -87,13 +91,13 @@ class AuditLogView(discord.ui.View):
         page_entries = self.entries[start_idx:end_idx]
         
         embed = discord.Embed(
-            title="**AUDIT LOG**",
-            description=f"↳ **Total:** `{len(self.entries)}` entries || **Page:** `{page + 1}/{self.max_page + 1}` ||",
+            title="Журнал действий",
+            description=f"Всего записей: {len(self.entries)}\nСтраница: {page + 1}/{self.max_page + 1}",
             color=discord.Color.dark_grey(),
             timestamp=datetime.utcnow()
         )
         
-        # Типы действий
+
         action_types = {
             discord.AuditLogAction.channel_create: "📝 Создан канал",
             discord.AuditLogAction.channel_delete: "🗑️ Удалён канал",
@@ -101,9 +105,9 @@ class AuditLogView(discord.ui.View):
             discord.AuditLogAction.role_create: "📝 Создана роль",
             discord.AuditLogAction.role_delete: "🗑️ Удалена роль",
             discord.AuditLogAction.role_update: "✏️ Обновлена роль",
-            discord.AuditLogAction.member_kick: "👢 Кикнут участник",
-            discord.AuditLogAction.member_ban: "🔨 Забанен участник",
-            discord.AuditLogAction.member_unban: "✅ Разбанен участник",
+            discord.AuditLogAction.kick: "👢 Кикнут участник",
+            discord.AuditLogAction.ban: "🔨 Забанен участник",
+            discord.AuditLogAction.unban: "Разблокирован участник",
             discord.AuditLogAction.member_update: "✏️ Обновлён участник",
             discord.AuditLogAction.message_delete: "🗑️ Удалено сообщение",
             discord.AuditLogAction.guild_update: "✏️ Обновлён сервер",
@@ -114,28 +118,29 @@ class AuditLogView(discord.ui.View):
             user_name = entry.user.name if entry.user else "Неизвестно"
             user_id = entry.user.id if entry.user else "N/A"
             
-            # Форматирование времени
+
             time_str = entry.created_at.strftime("%d.%m.%Y %H:%M:%S")
             
-            # Детали действия
+
             details = []
             if entry.target:
                 if isinstance(entry.target, discord.Member):
-                    details.append(f"**Target:** `{entry.target.name}#{entry.target.discriminator}`")
+                    details.append(f"Цель: {entry.target.name}")
                 elif isinstance(entry.target, (discord.Role, discord.TextChannel, discord.VoiceChannel)):
-                    details.append(f"**Target:** `{entry.target.name}`")
+                    details.append(f"Цель: {entry.target.name}")
                 else:
-                    details.append(f"**Target:** `{str(entry.target)}`")
+                    details.append(f"Цель: {str(entry.target)}")
             
             if entry.reason:
-                details.append(f"**Reason:** `{entry.reason}`")
+                details.append(f"Причина: {entry.reason}")
             
             details_str = "\n".join(details) if details else "Нет деталей"
             
             embed.add_field(
-                name=f"**{action_name}**",
-                value=f"↳ **User:** `{user_name}` || ID: `{user_id}` ||\n"
-                      f"↳ **Time:** `{time_str}`\n"
+                name=action_name,
+                value=f"Участник: {user_name}\n"
+                      f"ID: {user_id}\n"
+                      f"Время: {time_str}\n"
                       f"{details_str}",
                 inline=False
             )
@@ -147,47 +152,46 @@ class AuditLogView(discord.ui.View):
     @discord.ui.button(label="⏮️", style=discord.ButtonStyle.grey, row=0)
     async def first_page(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user != self.user:
-            await interaction.response.send_message("**Доступ запрещён.** Это не ваша панель.", ephemeral=True)
+            await interaction.response.send_message("Эта панель доступна только пользователю, который её запросил.", ephemeral=True)
             return
         
         self.current_page = 0
         self.update_buttons()
         embed = self.create_embed(self.current_page)
-        await interaction.response.edit_message(embed=embed, view=self)
+        await send_components_v2(interaction.response.edit_message, embed=embed, view=self)
     
     @discord.ui.button(label="◀️", style=discord.ButtonStyle.grey, row=0)
     async def prev_page(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user != self.user:
-            await interaction.response.send_message("**Доступ запрещён.** Это не ваша панель.", ephemeral=True)
+            await interaction.response.send_message("Эта панель доступна только пользователю, который её запросил.", ephemeral=True)
             return
         
         if self.current_page > 0:
             self.current_page -= 1
             self.update_buttons()
             embed = self.create_embed(self.current_page)
-            await interaction.response.edit_message(embed=embed, view=self)
+            await send_components_v2(interaction.response.edit_message, embed=embed, view=self)
     
     @discord.ui.button(label="▶️", style=discord.ButtonStyle.grey, row=0)
     async def next_page(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user != self.user:
-            await interaction.response.send_message("**Доступ запрещён.** Это не ваша панель.", ephemeral=True)
+            await interaction.response.send_message("Эта панель доступна только пользователю, который её запросил.", ephemeral=True)
             return
         
         if self.current_page < self.max_page:
             self.current_page += 1
             self.update_buttons()
             embed = self.create_embed(self.current_page)
-            await interaction.response.edit_message(embed=embed, view=self)
+            await send_components_v2(interaction.response.edit_message, embed=embed, view=self)
     
     @discord.ui.button(label="⏭️", style=discord.ButtonStyle.grey, row=0)
     async def last_page(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user != self.user:
-            await interaction.response.send_message("**Доступ запрещён.** Это не ваша панель.", ephemeral=True)
+            await interaction.response.send_message("Эта панель доступна только пользователю, который её запросил.", ephemeral=True)
             return
         
         self.current_page = self.max_page
         self.update_buttons()
         embed = self.create_embed(self.current_page)
-        await interaction.response.edit_message(embed=embed, view=self)
-
+        await send_components_v2(interaction.response.edit_message, embed=embed, view=self)
 

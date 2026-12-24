@@ -1,4 +1,5 @@
 import discord
+from components_v2 import send_components_v2
 from discord.ext import commands
 from datetime import datetime
 from typing import Optional
@@ -11,6 +12,8 @@ class AntiBot:
 
     async def check_bot_join(self, member: discord.Member) -> bool:
         """Проверка бота при присоединении. Возвращает True если бот разрешён"""
+        if not self.bot.is_protection_enabled(member.guild.id):
+            return True
         if not self.config.is_enabled("security", "anti_bot"):
             return True
 
@@ -21,17 +24,17 @@ class AntiBot:
         is_whitelisted = await self.db.is_bot_whitelisted(bot_id)
 
         if not is_whitelisted:
-            # Логирование попытки
+
             await self.log_bot_attempt(member, "Неавторизованный бот попытался присоединиться")
             
-            # Кик/бан
+
             try:
                 await member.ban(reason="Неавторизованный бот (Anti-Bot система)")
-            except:
+            except Exception as e:
                 try:
                     await member.kick(reason="Неавторизованный бот (Anti-Bot система)")
-                except:
-                    pass
+                except Exception as e:
+                    print(f"Ошибка обработки: {e}")
 
             return False
 
@@ -49,19 +52,18 @@ class AntiBot:
             return
 
         embed = discord.Embed(
-            title="🚫 Блокировка бота",
-            description=f"**Пользователь:** {member.mention} (`{member.id}`)\n**Причина:** {reason}",
+            title="Бот заблокирован",
+            description=f"Бот: {member.mention}\nID: {member.id}\nПричина: {reason}",
             color=discord.Color.red(),
             timestamp=datetime.utcnow()
         )
         embed.set_author(name=str(member), icon_url=member.display_avatar.url)
-        embed.add_field(name="Действие", value="Бот был забанен/кикнут", inline=False)
+        embed.add_field(name="Результат", value="Бот заблокирован.", inline=False)
 
-        await log_channel.send(embed=embed)
+        await send_components_v2(log_channel.send, embed=embed)
 
     async def add_to_whitelist(self, bot_id: int, added_by: int):
         """Добавление бота в whitelist"""
         await self.db.add_bot_to_whitelist(bot_id, added_by)
-
 
 

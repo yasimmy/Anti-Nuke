@@ -9,40 +9,44 @@ class AntiPermissionElevation:
         self.db = db
         self.config = config
         self.moderator_logs = moderator_logs
-        self.owner_id = 1329899250758451300
+        self.owner_id = self.config.get_owner_id()
 
-    async def check_role_update(self, before: discord.Role, after: discord.Role) -> bool:
+    async def check_role_update(
+        self,
+        before: discord.Role,
+        after: discord.Role,
+        moderator: discord.User,
+    ) -> bool:
         """Проверка обновления роли на повышение прав"""
-        if after.guild.me.guild_permissions.view_audit_log:
-            async for entry in after.guild.audit_logs(action=discord.AuditLogAction.role_update, limit=1):
-                if entry.user and entry.user.id != self.owner_id and entry.user.id != self.bot.user.id:
-                    # Проверка, повысил ли модератор права
-                    if await self.is_permission_elevation(before, after, entry.user):
-                        # Отмена действия
-                        try:
-                            await after.edit(permissions=before.permissions, reason="Anti-Permission Elevation: Отмена повышения прав")
-                            await self.moderator_logs.log_moderator_action(
-                                after.guild,
-                                "permission_elevation_blocked",
-                                entry.user,
-                                None,
-                                "Попытка повышения прав",
-                                f"Роль: {after.name}"
-                            )
-                            return False
-                        except:
-                            pass
-                    break
+        configured_owner_id = self.owner_id
+        guild_owner_id = before.guild.owner_id
+        if moderator.id in (configured_owner_id, guild_owner_id, self.bot.user.id):
+            return True
+
+        if await self.is_permission_elevation(before, after, moderator):
+            try:
+                await after.edit(permissions=before.permissions, reason="Anti-Permission Elevation: Отмена повышения прав")
+                await self.moderator_logs.log_moderator_action(
+                    after.guild,
+                    "permission_elevation_blocked",
+                    moderator,
+                    None,
+                    "Попытка повышения прав",
+                    f"Роль: {after.name}"
+                )
+                return False
+            except Exception as e:
+                print(f"Ошибка обработки: {e}")
         return True
 
     async def check_member_role_add(self, member: discord.Member, role: discord.Role, moderator: discord.Member) -> bool:
         """Проверка выдачи роли на повышение прав"""
-        if moderator.id == self.owner_id:
+        if moderator.id == self.owner_id or moderator.id == moderator.guild.owner_id:
             return True
         
-        # Проверка, повышает ли роль права модератора
+
         if role.permissions.administrator or role.permissions.manage_guild:
-            # Отмена действия
+
             try:
                 await member.remove_roles(role, reason="Anti-Permission Elevation: Отмена повышения прав")
                 await self.moderator_logs.log_moderator_action(
@@ -54,14 +58,14 @@ class AntiPermissionElevation:
                     f"Роль: {role.name}"
                 )
                 return False
-            except:
-                pass
+            except Exception as e:
+                print(f"Ошибка обработки: {e}")
         
         return True
 
     async def is_permission_elevation(self, before: discord.Role, after: discord.Role, user: discord.Member) -> bool:
         """Проверка, является ли это повышением прав"""
-        # Проверка на добавление опасных прав
+
         dangerous_perms = [
             'administrator',
             'manage_guild',
@@ -74,10 +78,9 @@ class AntiPermissionElevation:
         
         for perm in dangerous_perms:
             if not getattr(before_perms, perm) and getattr(after_perms, perm):
-                # Право было добавлено
+
                 return True
         
         return False
-
 
 

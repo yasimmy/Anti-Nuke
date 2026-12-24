@@ -1,4 +1,5 @@
 import discord
+from components_v2 import send_components_v2
 from discord.ext import commands
 from datetime import datetime
 import re
@@ -12,54 +13,56 @@ class AdvancedProtection:
 
     async def check_message_content(self, message: discord.Message) -> Tuple[bool, Optional[str]]:
         """Проверка содержимого сообщения. Возвращает (разрешено, причина)"""
+        if not self.bot.is_protection_enabled(message.guild.id):
+            return True, None
         if message.author.bot:
             return True, None
 
-        # Anti-Caps
+
         if self.config.is_enabled("security", "anti_caps"):
             if await self.check_caps(message):
                 return False, "Слишком много заглавных букв"
 
-        # Anti-Link
+
         if self.config.is_enabled("security", "anti_link"):
             if await self.check_links(message):
                 return False, "Ссылки запрещены"
 
-        # Blacklist Words
+
         if self.config.is_enabled("security", "blacklist_words"):
             word = await self.check_blacklist(message)
             if word:
                 return False, f"Запрещённое слово: {word}"
 
-        # Anti-Token Grabber
+
         if self.config.is_enabled("security", "anti_token_grabber"):
             if await self.check_token_grabber(message):
                 return False, "Подозрительное содержимое (токен-граббер)"
 
-        # Anti-NSFW
+
         if self.config.is_enabled("security", "anti_nsfw"):
             if await self.check_nsfw(message):
                 return False, "NSFW контент запрещён"
 
-        # Anti-Invite
+
         if self.config.is_enabled("security", "anti_invite"):
             if await self.check_invites(message):
                 return False, "Приглашения запрещены"
 
-        # Anti-Mass Mention
+
         if self.config.is_enabled("security", "anti_mass_mention"):
             if await self.check_mass_mention(message):
                 return False, "Слишком много упоминаний"
 
-        # Disguised URLs
+
         if await self.check_disguised_urls(message):
             return False, "Маскирующие ссылки запрещены"
 
-        # Anti-Ladder Spam (спам лесенкой)
+
         if await self.check_ladder_spam(message):
             return False, "Спам лесенкой запрещён"
 
-        # Anti-Ping Spam
+
         if await self.check_ping_spam(message):
             return False, "Спам пингами запрещён"
 
@@ -91,7 +94,7 @@ class AdvancedProtection:
         """Проверка на ссылки"""
         url_pattern = re.compile(r'http[s]?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\\(\\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+')
         if url_pattern.search(message.content):
-            # Проверка разрешённых ролей
+
             config = self.config.get_security_config("anti_link")
             allowed_roles = config.get("allowed_roles", [])
             
@@ -117,8 +120,8 @@ class AdvancedProtection:
     async def check_token_grabber(self, message: discord.Message) -> bool:
         """Проверка на токен-граббер"""
         suspicious_patterns = [
-            r'[a-zA-Z0-9_-]{23}\.[a-zA-Z0-9_-]{6}\.[a-zA-Z0-9_-]{27}',  # Discord token pattern
-            r'[mM][tT][oO][aA][uU][rR][nN]',  # token grabber keywords
+            r'[a-zA-Z0-9_-]{23}\.[a-zA-Z0-9_-]{6}\.[a-zA-Z0-9_-]{27}',
+            r'[mM][tT][oO][aA][uU][rR][nN]',
         ]
         
         content = message.content
@@ -143,7 +146,7 @@ class AdvancedProtection:
             config = self.config.get_security_config("anti_invite")
             allowed_domains = config.get("allowed_domains", [])
             
-            # Здесь можно добавить проверку разрешённых доменов
+
             return True
         return False
 
@@ -157,12 +160,12 @@ class AdvancedProtection:
 
     async def check_disguised_urls(self, message: discord.Message) -> bool:
         """Проверка на маскирующие ссылки"""
-        # Проверка на markdown ссылки с подозрительными доменами
+
         markdown_link_pattern = re.compile(r'\[([^\]]+)\]\((https?://[^\)]+)\)')
         matches = markdown_link_pattern.findall(message.content)
         
         for text, url in matches:
-            # Если текст ссылки не совпадает с URL, это может быть маскирующая ссылка
+
             if text.lower() not in url.lower() and 'discord' not in url.lower():
                 return True
         
@@ -171,17 +174,17 @@ class AdvancedProtection:
     async def check_ghost_ping(self, message: discord.Message) -> bool:
         """Проверка на ghost ping (упоминание с последующим удалением)"""
         if self.config.is_enabled("security", "anti_ghost_ping"):
-            # Эта проверка должна выполняться при удалении сообщения
-            # Сохраняем информацию о сообщениях с упоминаниями
+
+
             if message.mentions or message.role_mentions:
-                # Сохраняем в БД для последующей проверки
+
                 pass
         return False
 
     async def check_webhook(self, webhook: discord.Webhook) -> bool:
         """Проверка вебхука"""
         if self.config.is_enabled("security", "anti_webhook"):
-            # Логирование создания вебхука
+
             await self.log_webhook_creation(webhook)
             return False
         return True
@@ -198,13 +201,13 @@ class AdvancedProtection:
             return
 
         embed = discord.Embed(
-            title="⚠️ Создан вебхук",
-            description=f"**Вебхук:** {webhook.name}\n**Канал:** {webhook.channel.mention if webhook.channel else 'Неизвестно'}",
+            title="Создан вебхук",
+            description=f"Вебхук: {webhook.name}\nКанал: {webhook.channel.mention if webhook.channel else 'Неизвестно'}",
             color=discord.Color.orange(),
             timestamp=datetime.utcnow()
         )
 
-        await log_channel.send(embed=embed)
+        await send_components_v2(log_channel.send, embed=embed)
 
     async def check_suspicious_nickname(self, member: discord.Member) -> bool:
         """Проверка подозрительного никнейма"""
@@ -243,9 +246,9 @@ class AdvancedProtection:
         """Проверка на спам лесенкой (повторяющиеся символы)"""
         content = message.content
         
-        # Проверка на повторяющиеся символы (например: аааа, 1111, !!!!)
+
         if len(content) >= 5:
-            # Проверка на одинаковые символы подряд
+
             max_repeat = 0
             current_repeat = 1
             for i in range(1, len(content)):
@@ -258,17 +261,17 @@ class AdvancedProtection:
             if max_repeat >= 5:
                 return True
         
-        # Проверка на лесенку (постепенное увеличение символов)
-        # Например: a, aa, aaa, aaaa
+
+
         lines = content.split('\n')
         if len(lines) >= 3:
             lengths = [len(line.strip()) for line in lines if line.strip()]
             if len(lengths) >= 3:
-                # Проверка на монотонное увеличение или уменьшение
+
                 increasing = all(lengths[i] < lengths[i+1] for i in range(len(lengths)-1))
                 decreasing = all(lengths[i] > lengths[i+1] for i in range(len(lengths)-1))
                 if increasing or decreasing:
-                    # Проверка на одинаковый символ
+
                     if all(len(set(line.strip())) <= 2 for line in lines[:3] if line.strip()):
                         return True
         
@@ -276,18 +279,17 @@ class AdvancedProtection:
 
     async def check_ping_spam(self, message: discord.Message) -> bool:
         """Проверка на спам пингами"""
-        # Подсчёт упоминаний
+
         mention_count = len(message.mentions) + len(message.role_mentions)
         
-        # Если больше 3 упоминаний - это спам
+
         if mention_count > 3:
             return True
         
-        # Проверка на повторяющиеся упоминания одного пользователя
+
         if message.mentions:
             user_ids = [user.id for user in message.mentions]
             if len(user_ids) != len(set(user_ids)):
                 return True
         
         return False
-

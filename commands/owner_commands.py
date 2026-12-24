@@ -1,13 +1,20 @@
 import discord
+from components_v2 import send_components_v2
 from discord import app_commands
 from discord.ext import commands
 from datetime import datetime
 from typing import Optional
 
 
+def is_authorized_owner(user_id: int, owner_id: Optional[int], guild: Optional[discord.Guild]) -> bool:
+    if owner_id is not None and user_id == owner_id:
+        return True
+    return guild is not None and user_id == guild.owner_id
+
+
 class BackupGroup(app_commands.Group):
     """Группа команд для управления бэкапами"""
-    def __init__(self, bot: commands.Bot, db, config, server_backup, owner_id: int):
+    def __init__(self, bot: commands.Bot, db, config, server_backup, owner_id: Optional[int]):
         super().__init__(name="backup", description="Управление бэкапами сервера")
         self.bot = bot
         self.db = db
@@ -15,71 +22,109 @@ class BackupGroup(app_commands.Group):
         self.server_backup = server_backup
         self.owner_id = owner_id
 
-    async def is_owner(self, user: discord.User) -> bool:
+    async def is_owner(self, user: discord.User, guild: discord.Guild) -> bool:
         """Проверка, является ли пользователь владельцем"""
-        return user.id == self.owner_id
+        return is_authorized_owner(user.id, self.owner_id, guild)
 
     @app_commands.command(name="create", description="Создать резервную копию сервера")
     async def backup_create(self, interaction: discord.Interaction):
         """Создать резервную копию сервера"""
-        if not await self.is_owner(interaction.user):
-            await interaction.response.send_message("**Доступ запрещён.** Только владелец может использовать эту команду.", ephemeral=True)
+        if not await self.is_owner(interaction.user, interaction.guild):
+            await interaction.response.send_message("Эта команда доступна только владельцу бота.", ephemeral=True)
             return
         
         await interaction.response.defer()
-        await self.server_backup.create_backup(interaction.guild)
+        backup_id = await self.server_backup.create_backup(interaction.guild)
+        if backup_id is None:
+            embed = discord.Embed(
+                title="Не удалось сохранить копию",
+                description="Проверьте консоль бота и попробуйте ещё раз.",
+                color=discord.Color.red(),
+                timestamp=datetime.utcnow()
+            )
+            await send_components_v2(interaction.followup.send, embed=embed)
+            return
         
         embed = discord.Embed(
-            title="**BACKUP CREATED**",
-            description=f"↳ **Status:** `Бэкап создан успешно`\n↳ **Guild:** `{interaction.guild.name}`",
+            title="Копия сервера сохранена",
+            description=(
+                f"**Сервер:** {interaction.guild.name}\n"
+                f"**ID копии:** `{backup_id}`\n"
+                "Укажите этот ID в поле `backup_id` команды `/backup restore`."
+            ),
             color=discord.Color.dark_grey(),
             timestamp=datetime.utcnow()
         )
-        await interaction.followup.send(embed=embed)
+        await send_components_v2(interaction.followup.send, embed=embed)
 
     @app_commands.command(name="restore", description="Восстановить структуру сервера")
     @app_commands.describe(backup_id="ID бэкапа (оставьте пустым для последнего)")
     async def backup_restore(self, interaction: discord.Interaction, backup_id: Optional[str] = None):
         """Восстановить структуру сервера"""
-        if not await self.is_owner(interaction.user):
-            await interaction.response.send_message("**Доступ запрещён.** Только владелец может использовать эту команду.", ephemeral=True)
+        if not await self.is_owner(interaction.user, interaction.guild):
+            await interaction.response.send_message("Эта команда доступна только владельцу бота.", ephemeral=True)
             return
         
         await interaction.response.defer()
         
-        if backup_id:
-            # Восстановление конкретного бэкапа (если будет реализовано)
-            success = await self.server_backup.restore_from_backup(interaction.guild)
-        else:
-            # Восстановление последнего бэкапа
-            success = await self.server_backup.restore_from_backup(interaction.guild)
-        
-        if success:
+        report = await self.server_backup.restore_from_backup(interaction.guild, backup_id)
+
+        if report.success:
             embed = discord.Embed(
-                title="**BACKUP RESTORED**",
-                description=f"↳ **Status:** `Сервер восстановлен из бэкапа`\n↳ **Guild:** `{interaction.guild.name}`",
+                title="Сверка с копией завершена",
+                description=(
+                    f"**Сервер:** {interaction.guild.name}\n"
+                    f"**Выполнено операций:** {report.completed_operations}\n"
+                    "Сервер приведён к выбранной копии: настройки и права синхронизированы, "
+                    "лишние роли, категории, каналы и ветки удалены."
+                ),
                 color=discord.Color.dark_grey(),
                 timestamp=datetime.utcnow()
             )
-        else:
+        elif not report.backup_found and not report.failed_operations:
             embed = discord.Embed(
-                title="**RESTORE FAILED**",
-                description=f"↳ **Status:** `Ошибка восстановления`\n↳ **Reason:** `Бэкап не найден`",
+                title="Резервная копия не найдена",
+                description=(
+                    "Проверьте ID копии или сначала создайте резервную копию."
+                    if backup_id and backup_id.strip()
+                    else "Для этого сервера пока нет резервных копий."
+                ),
                 color=discord.Color.red(),
                 timestamp=datetime.utcnow()
             )
-        await interaction.followup.send(embed=embed)
+        else:
+            failed_operations = "\n".join(
+                f"• {discord.utils.escape_markdown(operation)}"
+                for operation in report.failed_operations[:5]
+            )
+            description = (
+                f"Выполнено операций: {report.completed_operations}\n"
+                f"Не выполнено: {len(report.failed_operations)}"
+            )
+            if failed_operations:
+                description = f"{description}\n\n{failed_operations}"
+            embed = discord.Embed(
+                title=(
+                    "Восстановление завершилось частично"
+                    if report.completed_operations
+                    else "Восстановить сервер не удалось"
+                ),
+                description=description,
+                color=discord.Color.red(),
+                timestamp=datetime.utcnow()
+            )
+        await send_components_v2(interaction.followup.send, embed=embed)
 
     @app_commands.command(name="list", description="Показать доступные бэкапы")
     async def backup_list(self, interaction: discord.Interaction):
         """Показать доступные бэкапы"""
-        if not await self.is_owner(interaction.user):
-            await interaction.response.send_message("**Доступ запрещён.** Только владелец может использовать эту команду.", ephemeral=True)
+        if not await self.is_owner(interaction.user, interaction.guild):
+            await interaction.response.send_message("Эта команда доступна только владельцу бота.", ephemeral=True)
             return
         
         await interaction.response.defer()
         
-        # Получение списка бэкапов из БД
+
         try:
             cursor = await self.db.conn.execute("""
                 SELECT created_at FROM server_backups
@@ -91,8 +136,8 @@ class BackupGroup(app_commands.Group):
             
             if not rows:
                 embed = discord.Embed(
-                    title="**BACKUP LIST**",
-                    description="↳ **Status:** `Бэкапы не найдены`",
+                    title="Резервные копии",
+                    description="Резервные копии для этого сервера отсутствуют.",
                     color=discord.Color.dark_grey(),
                     timestamp=datetime.utcnow()
                 )
@@ -100,24 +145,27 @@ class BackupGroup(app_commands.Group):
                 backup_list = []
                 for idx, row in enumerate(rows, 1):
                     timestamp = datetime.fromtimestamp(row[0])
-                    backup_list.append(f"`{idx}.` {timestamp.strftime('%d.%m.%Y %H:%M:%S')}")
+                    backup_list.append(
+                        f"`{idx}.` {timestamp.strftime('%d.%m.%Y %H:%M:%S')} "
+                        f"`ID: {row[0]:.6f}`"
+                    )
                 
                 embed = discord.Embed(
-                    title="**BACKUP LIST**",
-                    description=f"↳ **Total:** `{len(rows)} бэкапов`\n\n" + "\n".join(backup_list),
+                    title="Резервные копии",
+                    description=f"Доступно: {len(rows)}\n\n" + "\n".join(backup_list),
                     color=discord.Color.dark_grey(),
                     timestamp=datetime.utcnow()
                 )
             
-            await interaction.followup.send(embed=embed)
+            await send_components_v2(interaction.followup.send, embed=embed)
         except Exception as e:
             embed = discord.Embed(
-                title="**ERROR**",
-                description=f"↳ **Status:** `Ошибка получения списка бэкапов`\n↳ **Error:** `{str(e)}`",
+                title="Список получить не удалось",
+                description=f"Причина: {str(e)}",
                 color=discord.Color.red(),
                 timestamp=datetime.utcnow()
             )
-            await interaction.followup.send(embed=embed)
+            await send_components_v2(interaction.followup.send, embed=embed)
 
 
 class OwnerCommands(commands.Cog):
@@ -129,55 +177,57 @@ class OwnerCommands(commands.Cog):
         self.lockdown_system = lockdown_system
         self.server_backup = server_backup
         self.owner_lock = owner_lock
-        self.owner_id = 1329899250758451300
-        self.protection_enabled = True  # Глобальный флаг защиты
+        self.owner_id = self.config.get_owner_id()
+        self.protection_enabled = True
         
-        # Регистрация группы команд backup
+
         self.backup_group = BackupGroup(bot, db, config, server_backup, self.owner_id)
         self.bot.tree.add_command(self.backup_group)
 
-    async def is_owner(self, user: discord.User) -> bool:
+    async def is_owner(self, user: discord.User, guild: discord.Guild = None) -> bool:
         """Проверка, является ли пользователь владельцем"""
-        return user.id == self.owner_id
+        return is_authorized_owner(user.id, self.owner_id, guild)
 
     @app_commands.command(name="protectionoff", description="Отключить абсолютно всю защиту (только владелец)")
     async def protection_off(self, interaction: discord.Interaction):
-        if not await self.is_owner(interaction.user):
-            await interaction.response.send_message("**Доступ запрещён.** Только владелец может использовать эту команду.", ephemeral=True)
+        if not await self.is_owner(interaction.user, interaction.guild):
+            await interaction.response.send_message("Эта команда доступна только владельцу бота.", ephemeral=True)
             return
 
         self.protection_enabled = False
+        await self.bot.set_protection_enabled(interaction.guild.id, False)
         
         embed = discord.Embed(
-            title="**PROTECTION OFF**",
-            description="↳ **Status:** `Вся защита отключена`\n↳ **Warning:** `Сервер уязвим для атак`",
+            title="Защита отключена",
+            description="Сервер временно не защищён от атак.",
             color=discord.Color.red(),
             timestamp=datetime.utcnow()
         )
         
-        await interaction.response.send_message(embed=embed)
+        await send_components_v2(interaction.response.send_message, embed=embed)
 
     @app_commands.command(name="protectionon", description="Включить обратно абсолютно всю защиту (только владелец)")
     async def protection_on(self, interaction: discord.Interaction):
-        if not await self.is_owner(interaction.user):
-            await interaction.response.send_message("**Доступ запрещён.** Только владелец может использовать эту команду.", ephemeral=True)
+        if not await self.is_owner(interaction.user, interaction.guild):
+            await interaction.response.send_message("Эта команда доступна только владельцу бота.", ephemeral=True)
             return
 
         self.protection_enabled = True
+        await self.bot.set_protection_enabled(interaction.guild.id, True)
         
         embed = discord.Embed(
-            title="**PROTECTION ON**",
-            description="↳ **Status:** `Вся защита включена`",
+            title="Защита включена",
+            description="Все доступные системы защиты активны.",
             color=discord.Color.green(),
             timestamp=datetime.utcnow()
         )
         
-        await interaction.response.send_message(embed=embed)
+        await send_components_v2(interaction.response.send_message, embed=embed)
 
     @app_commands.command(name="restoreall", description="Перепривязать всем роль unverified (только владелец)")
     async def restore_all_roles(self, interaction: discord.Interaction):
-        if not await self.is_owner(interaction.user):
-            await interaction.response.send_message("**Доступ запрещён.** Только владелец может использовать эту команду.", ephemeral=True)
+        if not await self.is_owner(interaction.user, interaction.guild):
+            await interaction.response.send_message("Эта команда доступна только владельцу бота.", ephemeral=True)
             return
 
         guild = interaction.guild
@@ -185,14 +235,14 @@ class OwnerCommands(commands.Cog):
         verified_role_id = self.config.get_role("verified")
         
         if not unverified_role_id:
-            await interaction.response.send_message("**Ошибка:** Роль unverified не настроена.", ephemeral=True)
+            await interaction.response.send_message("Роль непроверенного участника не настроена.", ephemeral=True)
             return
 
         unverified_role = guild.get_role(int(unverified_role_id))
         verified_role = guild.get_role(int(verified_role_id)) if verified_role_id else None
         
         if not unverified_role:
-            await interaction.response.send_message("**Ошибка:** Роль unverified не найдена.", ephemeral=True)
+            await interaction.response.send_message("Роль непроверенного участника не найдена.", ephemeral=True)
             return
 
         await interaction.response.defer()
@@ -203,45 +253,55 @@ class OwnerCommands(commands.Cog):
                 continue
             
             try:
-                # Удаляем verified роль если есть
+
                 if verified_role and verified_role in member.roles:
                     await member.remove_roles(verified_role, reason="Перепривязка ролей после атаки")
                 
-                # Добавляем unverified роль если её нет
+
                 if unverified_role not in member.roles:
                     await member.add_roles(unverified_role, reason="Перепривязка ролей после атаки")
                     restored_count += 1
-            except:
-                pass
+            except Exception as e:
+                print(f"Ошибка обработки: {e}")
 
         embed = discord.Embed(
-            title="**ROLES RESTORED**",
-            description=f"↳ **Restored:** `{restored_count} пользователей`\n↳ **Role:** `{unverified_role.name}`",
+            title="Роли обновлены",
+            description=f"Роль «{unverified_role.name}» назначена {restored_count} участникам.",
             color=discord.Color.dark_grey(),
             timestamp=datetime.utcnow()
         )
         
-        await interaction.followup.send(embed=embed)
+        await send_components_v2(interaction.followup.send, embed=embed)
 
     @app_commands.command(name="ownerlock", description="Заблокировать всех модераторов (только владелец)")
     async def owner_lock(self, interaction: discord.Interaction):
-        if not await self.is_owner(interaction.user):
-            await interaction.response.send_message("**Доступ запрещён.** Только владелец может использовать эту команду.", ephemeral=True)
+        if not await self.is_owner(interaction.user, interaction.guild):
+            await interaction.response.send_message("Эта команда доступна только владельцу бота.", ephemeral=True)
             return
 
-        if self.owner_lock.is_locked(interaction.guild.id):
-            await self.owner_lock.disable_owner_lock(interaction.guild)
-            status = "отключён"
+        if await self.owner_lock.is_locked(interaction.guild.id):
+            result = await self.owner_lock.disable_owner_lock(interaction.guild)
         else:
-            await self.owner_lock.enable_owner_lock(interaction.guild)
-            status = "включён"
+            result = await self.owner_lock.enable_owner_lock(interaction.guild)
+
+        if result.success:
+            status = "включён" if result.enabled else "отключён"
+            description = f"Состояние: {status}\nСервер: {interaction.guild.name}"
+        else:
+            status = "Блокировка остаётся активной" if result.enabled else "Не удалось включить блокировку"
+            failures = "\n".join(
+                f"• {discord.utils.escape_markdown(operation)}"
+                for operation in result.failed_operations[:5]
+            )
+            description = f"{status}\nСервер: {interaction.guild.name}"
+            if failures:
+                description = f"{description}\n\n{failures}"
 
         embed = discord.Embed(
-            title="**OWNER LOCK**",
-            description=f"↳ **Status:** `Owner Lock {status}`\n↳ **Guild:** `{interaction.guild.name}`",
-            color=discord.Color.dark_grey(),
+            title="Блокировка модераторов",
+            description=description,
+            color=discord.Color.dark_grey() if result.success else discord.Color.red(),
             timestamp=datetime.utcnow()
         )
         
-        await interaction.response.send_message(embed=embed)
-
+        await send_components_v2(interaction.response.send_message, embed=embed)

@@ -1,26 +1,27 @@
 {
   "bot": {
-    "token": "YOUR_BOT_TOKEN_HERE",
+    "token": "",
+    "owner_id": null,
     "prefix": "!",
     "status": "online",
-    "activity_type": "stream",
-    "activity": "Защищаю сервера",
-    "stream_url": "https://www.twitch.tv/zaykaa__",
-    "serversynh": "YOUR_SERVER_ID_FOR_SYNC"
+    "activity_type": "watching",
+    "activity": "?? ??????? ???????",
+    "stream_url": null,
+    "serversynh": null
   },
   "roles": {
-    "verified": "YOUR_VERIFIED_ROLE_ID",
-    "unverified": "YOUR_UNVERIFIED_ROLE_ID",
-    "admin": ["YOUR_ADMIN_ROLE_ID_1", "YOUR_ADMIN_ROLE_ID_2", "YOUR_ADMIN_ROLE_ID_3"]
+    "verified": null,
+    "unverified": null,
+    "admin": []
   },
   "channels": {
-    "verification": "YOUR_VERIFICATION_CHANNEL_ID",
-    "verification_logs": "YOUR_VERIFICATION_LOGS_CHANNEL_ID",
-    "join_logs": "YOUR_JOIN_LOGS_CHANNEL_ID",
-    "security_logs": "YOUR_SECURITY_LOGS_CHANNEL_ID",
-    "moderation_logs": "YOUR_MODERATION_LOGS_CHANNEL_ID",
-    "blacklist_logs": "YOUR_BLACKLIST_LOGS_CHANNEL_ID",
-    "moderator_action_logs": "YOUR_MODERATOR_ACTION_LOGS_CHANNEL_ID"
+    "verification": null,
+    "verification_logs": null,
+    "join_logs": null,
+    "security_logs": null,
+    "moderation_logs": null,
+    "blacklist_logs": null,
+    "moderator_action_logs": null
   },
   "verification": {
     "enabled": true,
@@ -34,11 +35,26 @@
     },
     "anti_nuke": {
       "enabled": true,
-      "max_channels_delete": 3,
-      "max_roles_create": 3,
-      "max_bans": 3,
-      "max_kicks": 3,
-      "time_window": 10
+      "max_channels_delete": 8,
+      "max_roles_create": 5,
+      "max_roles_delete": 4,
+      "max_bans": 4,
+      "max_kicks": 8,
+      "max_permissions": 5,
+      "max_webhooks_create": 5,
+      "time_window": 10,
+      "risk_window": 60,
+      "risk_threshold": 15,
+      "ban_risk_threshold": 30,
+      "risk_points": {
+        "channels_delete": 2,
+        "roles_delete": 5,
+        "roles_create": 4,
+        "bans": 3,
+        "kicks": 2,
+        "permissions": 3,
+        "webhooks_create": 4
+      }
     },
     "anti_spam": {
       "enabled": true,
@@ -66,7 +82,26 @@
       "enabled": true,
       "max_joins": 5,
       "time_window": 10,
-      "lockdown_duration": 300
+      "lockdown_duration": 300,
+      "pattern_window": 60,
+      "pattern_min_accounts": 3,
+      "registration_date_min_accounts": 5,
+      "recent_account_days": 7,
+      "name_similarity_threshold": 0.86,
+      "pause_invites": true,
+      "auto_moderation": true,
+      "mention_limit": 5,
+      "message_window": 10,
+      "cross_channel_message_count": 4,
+      "cross_channel_min_channels": 3,
+      "cross_channel_timeout_seconds": 600,
+      "sleeper_quiet_hours": 3,
+      "sleeper_min_account_days": 365,
+      "sleeper_timeout_seconds": 600,
+      "newcomer_restriction_hours": 24,
+      "newcomer_violation_window": 600,
+      "newcomer_timeout_after_violations": 2,
+      "newcomer_timeout_seconds": 300
     },
     "blacklist_words": {
       "enabled": true,
@@ -137,4 +172,3 @@
     }
   }
 }
-

@@ -1,0 +1,22 @@
+services:
+  anti-nuke:
+    build:
+      context: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      ANTI_NUKE_CONFIG: /run/config/config.json
+      ANTI_NUKE_DB: /data/bot.db
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:?Set DISCORD_BOT_TOKEN before starting Compose}
+    volumes:
+      - type: bind
+        source: ./config.json
+        target: /run/config/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - anti-nuke-data:/data
+
+volumes:
+  anti-nuke-data:

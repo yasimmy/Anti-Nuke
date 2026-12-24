@@ -5,4 +5,3 @@ from .message_events import MessageEvents
 __all__ = ['MemberEvents', 'GuildEvents', 'MessageEvents']
 
 
-
