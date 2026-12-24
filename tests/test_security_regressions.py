@@ -85,6 +85,22 @@ class PathResolutionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             config.get_owner_id()
 
+    def test_role_and_channel_placeholders_are_treated_as_unconfigured(self):
+        config = Config.__new__(Config)
+        config.data = {
+            "roles": {
+                "verified": "YOUR_VERIFIED_ROLE_ID",
+                "admin": ["YOUR_ADMIN_ROLE_ID"],
+            },
+            "channels": {
+                "security_logs": "YOUR_SECURITY_LOGS_CHANNEL_ID",
+            },
+        }
+
+        self.assertIsNone(config.get_role("verified"))
+        self.assertIsNone(config.get_role("admin"))
+        self.assertIsNone(config.get_channel("security_logs"))
+
 
 class OwnerAuthorizationTests(unittest.TestCase):
     def test_authorization_uses_configured_owner_and_guild_owner(self):

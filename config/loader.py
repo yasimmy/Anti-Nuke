@@ -77,13 +77,28 @@ class Config:
     def get_role(self, role_name: str) -> Optional[str]:
         """Получение ID роли"""
         role_data = self.get("roles", role_name)
-        if isinstance(role_data, list):
-            return role_data[0] if role_data else None
-        return role_data
+        role_ids = role_data if isinstance(role_data, list) else [role_data]
+        for role_id in role_ids:
+            configured_id = self._normalize_discord_id(role_id)
+            if configured_id is not None:
+                return configured_id
+        return None
 
     def get_channel(self, channel_name: str) -> Optional[str]:
         """Получение ID канала"""
-        return self.get("channels", channel_name)
+        return self._normalize_discord_id(self.get("channels", channel_name))
+
+    @staticmethod
+    def _normalize_discord_id(value) -> Optional[str]:
+        if value is None or isinstance(value, bool):
+            return None
+        normalized = str(value).strip()
+        if not normalized.isdecimal():
+            return None
+        discord_id = int(normalized)
+        if discord_id <= 0 or discord_id >= 2**64:
+            return None
+        return normalized
 
     def is_enabled(self, *keys) -> bool:
         """Проверка включен ли модуль"""

@@ -1,27 +1,27 @@
 {
   "bot": {
-    "token": "",
-    "owner_id": null,
+    "token": "YOUR_BOT_TOKEN_HERE",
+    "owner_id": "YOUR_OWNER_USER_ID",
     "prefix": "!",
     "status": "online",
     "activity_type": "watching",
-    "activity": "?? ??????? ???????",
-    "stream_url": null,
-    "serversynh": null
+    "activity": "Защита сервера",
+    "stream_url": "YOUR_STREAM_URL",
+    "serversynh": "YOUR_SERVER_ID_FOR_SYNC"
   },
   "roles": {
-    "verified": null,
-    "unverified": null,
-    "admin": []
+    "verified": "YOUR_VERIFIED_ROLE_ID",
+    "unverified": "YOUR_UNVERIFIED_ROLE_ID",
+    "admin": ["YOUR_ADMIN_ROLE_ID"]
   },
   "channels": {
-    "verification": null,
-    "verification_logs": null,
-    "join_logs": null,
-    "security_logs": null,
-    "moderation_logs": null,
-    "blacklist_logs": null,
-    "moderator_action_logs": null
+    "verification": "YOUR_VERIFICATION_CHANNEL_ID",
+    "verification_logs": "YOUR_VERIFICATION_LOGS_CHANNEL_ID",
+    "join_logs": "YOUR_JOIN_LOGS_CHANNEL_ID",
+    "security_logs": "YOUR_SECURITY_LOGS_CHANNEL_ID",
+    "moderation_logs": "YOUR_MODERATION_LOGS_CHANNEL_ID",
+    "blacklist_logs": "YOUR_BLACKLIST_LOGS_CHANNEL_ID",
+    "moderator_action_logs": "YOUR_MODERATOR_ACTION_LOGS_CHANNEL_ID"
   },
   "verification": {
     "enabled": true,
